@@ -14,6 +14,18 @@ Supported sensors:
 
 The REST endpoint is exposed on port 8080. There is nothing else to configure.
 
+The image is a native executable (no JVM) for `linux/amd64` and `linux/arm64` (e.g. Raspberry Pi 4/5) and is
+published to Docker Hub and the GitHub Container Registry:
+
+* `iamkonni/weatherhub-proxy`
+* `ghcr.io/iamkonni/weatherhub-proxy`
+
+| Tag | Description |
+|---|---|
+| `latest` | Latest build of `master` |
+| `2.1.0`, `2.1`, `2` | Releases; pin `2` to get all compatible updates |
+| `<commit sha>` | Build of a specific commit of `master` |
+
 Optional environment variables:
 
 | Variable | Default | Description |
@@ -232,9 +244,24 @@ Requirements: Java 21 and Docker. Maven is provided via the wrapper.
 docker build -f src/main/docker/Dockerfile.native-distroless -t weatherhub-proxy .
 ```
 
-The GitHub Action runs the tests on every push and pull request, builds the native image
-and pushes it to Docker Hub on pushes to `master`. It needs the repository secrets
-`DOCKER_USER` and `DOCKER_PASSWORD` (a Docker Hub access token).
+The GitHub Action runs the tests and builds the native image for amd64 and arm64 on every push and
+pull request. On pushes to `master` and on release tags it publishes the multi-arch image to Docker Hub
+(repository secrets `DOCKER_USER` and `DOCKER_PASSWORD`, a Docker Hub access token) and to GHCR
+(no secret needed). Dependabot opens weekly pull requests for Maven dependencies, GitHub Actions and
+base images.
+
+### Releasing
+
+1. Set the version in `pom.xml` (e.g. `2.1.0`) and merge it into `master`.
+2. Tag the commit and push the tag:
+
+   ```shell
+   git tag v2.1.0
+   git push origin v2.1.0
+   ```
+
+The workflow checks that the tag matches the version in `pom.xml`, publishes the image as `2.1.0`, `2.1`
+and `2` and creates a GitHub release with generated release notes.
 
 ## License
 
