@@ -13,12 +13,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 import org.jboss.logging.Logger;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
+
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 /**
  * Parses the HTML pages of measurements.mobile-alerts.eu into sensor objects.
@@ -29,7 +34,8 @@ import org.jsoup.select.Elements;
  * structure into a caption/value map, so labels may contain spaces and the order of the
  * components does not matter.
  * <p>
- * Stateless and thread-safe.
+ * Stateless and thread-safe. Skipped tiles (unknown sensor type, missing id or timestamp) are counted in
+ * {@code weatherhub_parser_skipped_tiles_total}; a rising value usually means the portal changed its HTML.
  */
 @ApplicationScoped
 public class SensorParser {
@@ -51,6 +57,20 @@ public class SensorParser {
 	private static final Pattern HISTORY_TITLE = Pattern.compile("^(.+?)\\s+Messungen\\b");
 	private static final Pattern VALUE_WITH_UNIT = Pattern.compile("(-?\\d+(?:[.,]\\d+)?) ?(.*)");
 
+	private final Counter skippedTiles;
+
+	/** For tests and the CDI client proxy; metrics go to a private registry. */
+	public SensorParser() {
+		this(new SimpleMeterRegistry());
+	}
+
+	@Inject
+	public SensorParser(MeterRegistry registry) {
+		skippedTiles = Counter.builder("weatherhub.parser.skipped.tiles")
+				.description("Sensor tiles of the overview page that could not be parsed")
+				.register(registry);
+	}
+
 	/**
 	 * Parses all sensor tiles ({@code div.sensor}) of the overview page.
 	 */
@@ -64,6 +84,7 @@ public class SensorParser {
 				result.add(sensor.get());
 				LOG.debug(sensor.get());
 			} else {
+				skippedTiles.increment();
 				LOG.debugf("Unsupported sensor tile: %s", tile.text());
 			}
 		}

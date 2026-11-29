@@ -3,6 +3,7 @@ package rocks.konrath.weatherhub;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -71,6 +72,17 @@ class SensorResourceTest {
 				.when().get("/sensor/all/abc%3Bdef")
 				.then()
 				.statusCode(400);
+	}
+
+	@Test
+	void exposesCacheAndParserMetrics() {
+		given().when().get("/sensor/all/123456789012").then().statusCode(200);
+		given()
+				.when().get("/q/metrics")
+				.then()
+				.statusCode(200)
+				.body(containsString("weatherhub_cache_requests_total"))
+				.body(containsString("weatherhub_parser_skipped_tiles_total"));
 	}
 
 	@Test
