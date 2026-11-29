@@ -1,11 +1,14 @@
 package rocks.konrath.weatherhub;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -63,6 +66,11 @@ class SensorServiceTest {
 				throw failure;
 			}
 			return TestResources.read("history.html");
+		}
+
+		@Override
+		public String fetchHistoryPage(String phoneId, String sensorId, LocalDate from, LocalDate toExclusive) {
+			return fetchHistoryPage(phoneId, sensorId);
 		}
 	}
 
@@ -157,6 +165,37 @@ class SensorServiceTest {
 		service.getSensors("1");
 		service.getSensors("1");
 		assertEquals(2, client.overviewCalls.get());
+	}
+
+	@Test
+	void loadReportsFetchTimeAndStaleness() {
+		Instant first = clock.instant();
+		SensorService.Result<?> fresh = service.loadSensors("1");
+		assertEquals(first, fresh.fetchedAt());
+		assertFalse(fresh.stale());
+
+		client.failure = new WeatherhubTransientException("down");
+		clock.advance(Duration.ofMinutes(5));
+		SensorService.Result<?> stale = service.loadSensors("1");
+		assertEquals(first, stale.fetchedAt());
+		assertTrue(stale.stale());
+	}
+
+	@Test
+	void loadThrowsWithoutUsableCachedData() {
+		client.failure = new WeatherhubException("down");
+		assertThrows(WeatherhubException.class, () -> service.loadSensors("1"));
+		LocalDate day = LocalDate.of(2022, 9, 23);
+		assertThrows(WeatherhubException.class, () -> service.loadSensorHistory("1", "A", day, day.plusDays(1)));
+	}
+
+	@Test
+	void cachesHistoryPerPeriod() {
+		LocalDate day = LocalDate.of(2022, 9, 23);
+		service.loadSensorHistory("1", "A", day, day.plusDays(1));
+		service.loadSensorHistory("1", "A", day, day.plusDays(1));
+		service.loadSensorHistory("1", "A", day.minusDays(1), day.plusDays(1));
+		assertEquals(2, client.historyCalls.get());
 	}
 
 	@Test

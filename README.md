@@ -20,6 +20,7 @@ Optional environment variables:
 |---|---|---|
 | `WEATHERHUB_BASE_URL` | `https://measurements.mobile-alerts.eu/` | URL of the Mobile Alerts web portal |
 | `WEATHERHUB_TIMEOUT` | `PT15S` | Timeout for requests to the portal (ISO-8601 duration) |
+| `WEATHERHUB_ZONE` | `Europe/Berlin` | Time zone of the portal; API v2 timestamps carry its offset |
 | `WEATHERHUB_CACHE_TTL` | `PT60S` | How long results are served from the cache without asking the portal again; `PT0S` disables caching |
 | `WEATHERHUB_CACHE_STALE_MAX_AGE` | `PT1H` | Maximum age of the last good result that is served while the portal is unavailable |
 | `QUARKUS_LOG_CATEGORY__ROCKS_KONRATH__LEVEL` | `INFO` | Set to `DEBUG` to log requests and parser details |
@@ -64,7 +65,60 @@ You can use this shell/cli command as well
 docker run -d --name weatherhub-proxy --restart unless-stopped -p 8080:8080 iamkonni/weatherhub-proxy:latest
 ```
 
-## Querying the sensor data
+## API v2
+
+API v2 is described as OpenAPI at `/q/openapi`, with an interactive Swagger UI at `/q/swagger-ui`.
+The versioned contract is in [`openapi/openapi.yaml`](openapi/openapi.yaml).
+
+| Request | Description |
+|---|---|
+| `GET /api/v2/phones/{phoneId}/sensors` | All sensors with their latest measurement |
+| `GET /api/v2/phones/{phoneId}/sensors/{sensorId}` | One sensor |
+| `GET /api/v2/phones/{phoneId}/sensors/{sensorId}/history?from=2022-09-19&to=2022-09-23` | History of the days `from` to `to` (inclusive, at most 31 days; default: the last 5 days) |
+
+Differences to v1:
+
+* `type` (`thermal`, `thermal-multi`, `rain`) instead of the Java class name in `sensorClass`
+* timestamps with offset, e.g. `2022-09-23T09:24:26+02:00`
+* multi sensors: indoor values in `temperature`/`humidity`, external channels in `channels`
+* history: stable keys (`measurement`: `temperature`, `humidity`, `rain`; `channel` for multi sensors) and units like `°C`
+* errors as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details (`application/problem+json`):
+  `400` invalid id or period, `404` unknown sensor, `502` portal error, `503` requests to the portal paused
+  (with `Retry-After`), `504` portal timeout
+* header `Age`: seconds since the data was fetched from the portal; `X-Weatherhub-Stale: true` while older
+  data is served because the portal is unavailable
+
+```application/json
+[
+  {
+    "id": "0305E29CC32E",
+    "type": "thermal",
+    "label": "Außen",
+    "time": "2022-09-23T09:24:26+02:00",
+    "temperature": 6.5,
+    "humidity": 87
+  },
+  {
+    "id": "115CCE323FAD",
+    "type": "thermal-multi",
+    "label": "Wohnen",
+    "time": "2022-09-23T09:23:45+02:00",
+    "temperature": 22.8,
+    "humidity": 60,
+    "channels": [
+      { "channel": 1, "temperature": 23.1, "humidity": 46 },
+      { "channel": 2, "temperature": 22.7, "humidity": 59 },
+      { "channel": 3, "temperature": 21.7, "humidity": 49 }
+    ]
+  }
+]
+```
+
+## API v1 (deprecated)
+
+API v1 stays available unchanged for existing integrations. Use API v2 for new ones.
+
+### Querying the sensor data
 
 Just use HTTP GET requests to the following endpoint:
 
@@ -141,7 +195,7 @@ Labels may contain spaces and special characters.
 Phone and sensor IDs must be alphanumeric; anything else is rejected with HTTP 400.
 If the portal cannot be reached and no recent result is cached, an empty result is returned.
 
-## Querying the history of a single sensor
+### Querying the history of a single sensor
 
 ```endpoint
 http(s)://host:8080/sensorHistory/<phoneid>/<sensorid>
