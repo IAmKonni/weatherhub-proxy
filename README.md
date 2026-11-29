@@ -161,3 +161,7 @@ docker build -f src/main/docker/Dockerfile.native-distroless -t weatherhub-proxy
 The GitHub Action runs the tests on every push and pull request, builds the native image
 and pushes it to Docker Hub on pushes to `master`. It needs the repository secrets
 `DOCKER_USER` and `DOCKER_PASSWORD` (a Docker Hub access token).
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
