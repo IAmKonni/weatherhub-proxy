@@ -278,7 +278,7 @@ base images.
 ### Releasing
 
 1. Set the version in `pom.xml` (e.g. `2.1.0`) and merge it into `master`.
-2. Tag the commit and push the tag:
+2. Tag the commit (`v2.1.0` or `2.1.0`) and push the tag:
 
    ```shell
    git tag v2.1.0
@@ -287,7 +287,9 @@ base images.
 
 The workflow checks that the tag matches the version in `pom.xml`, publishes the image as `2.1.0`, `2.1`
 and `2` and creates a GitHub release with generated release notes. Alternatively, create the release in the
-GitHub UI with a new tag `v2.1.0`; the workflow then builds the images and keeps the existing release.
+GitHub UI with a new tag `v2.1.0` or `2.1.0`; the workflow then builds the images and keeps the existing release.
+If a tag build is missing, start it under *Actions → Maven and Docker build → Run workflow* with the tag
+selected.
 
 ## License
 
