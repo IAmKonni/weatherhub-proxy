@@ -116,9 +116,17 @@ components:
         rainfall:
           type: number
           format: float
-          description: Rainfall in mm as shown by the portal; null if no value
+          description: Rainfall in mm of a recent period as shown by the portal; null
+            if no value
           examples:
           - 0.5
+        rainTotal:
+          type: number
+          format: float
+          description: Accumulated rain in mm since the last reset of the sensor (REST
+            API); null if unknown
+          examples:
+          - 28.122
     Sensor:
       type: object
       properties:
