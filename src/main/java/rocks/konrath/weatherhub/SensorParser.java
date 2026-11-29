@@ -3,8 +3,10 @@ package rocks.konrath.weatherhub;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -20,6 +22,13 @@ import org.jsoup.select.Elements;
 
 /**
  * Parses the HTML pages of measurements.mobile-alerts.eu into sensor objects.
+ * <p>
+ * Every sensor tile on the overview page ({@code div.sensor}) consists of a header with the
+ * label ({@code div.sensor-header h3}) and a list of components ({@code div.sensor-component}),
+ * each holding a caption ({@code h5}) and a value ({@code h4}). The tile is read via this DOM
+ * structure into a caption/value map, so labels may contain spaces and the order of the
+ * components does not matter.
+ * <p>
  * Stateless and thread-safe.
  */
 @ApplicationScoped
@@ -29,22 +38,17 @@ public class SensorParser {
 
 	static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
 
-	/** Common prefix of every sensor tile: label, id and timestamp. */
-	private static final String HEADER = "(\\S+) ID (\\S+) Zeitpunkt (.+?) ";
-	private static final String TEMPERATURE = "(\\S+) ?°?C?";
-	private static final String HUMIDITY = "([^\\s%]+)%?";
+	/** Captions of the sensor components on the (German) portal page. */
+	static final String ID = "ID";
+	static final String TIMESTAMP = "Zeitpunkt";
+	static final String TEMPERATURE = "Temperatur";
+	static final String HUMIDITY = "Luftfeuchte";
+	static final String RAIN = "Regen";
+	static final String TEMP_IN = "Temp In";
+	static final String HUM_IN = "Hum In";
 
-	private static final Pattern MULTI_SENSOR = Pattern.compile(HEADER
-			+ "Temp In " + TEMPERATURE + " Hum In " + HUMIDITY
-			+ " Temp 1 " + TEMPERATURE + " Hum 1 " + HUMIDITY
-			+ " Temp 2 " + TEMPERATURE + " Hum 2 " + HUMIDITY
-			+ " Temp 3 " + TEMPERATURE + " Hum 3 " + HUMIDITY);
-	private static final Pattern THERMAL_SENSOR = Pattern.compile(HEADER
-			+ "Temperatur " + TEMPERATURE + " Luftfeuchte " + HUMIDITY);
-	private static final Pattern RAIN_SENSOR = Pattern.compile(HEADER
-			+ "Regen (\\S+) ?(?:mm)?");
-
-	private static final Pattern HISTORY_TITLE = Pattern.compile("(\\S+) Messungen");
+	private static final Pattern NUMBER = Pattern.compile("^-?\\d+(?:[.,]\\d+)?");
+	private static final Pattern HISTORY_TITLE = Pattern.compile("^(.+?)\\s+Messungen\\b");
 	private static final Pattern VALUE_WITH_UNIT = Pattern.compile("(-?\\d+(?:[.,]\\d+)?) ?(.*)");
 
 	/**
@@ -55,101 +59,121 @@ public class SensorParser {
 		Document document = Jsoup.parse(html);
 
 		for (Element tile : document.select("div.sensor")) {
-			String text = tile.text();
-			Optional<Sensor> sensor = parseSingleSensorData(text);
-			if (sensor.isPresent() && !sensor.get().getId().isBlank()) {
+			Optional<Sensor> sensor = parseSensor(readLabel(tile), readComponents(tile));
+			if (sensor.isPresent()) {
 				result.add(sensor.get());
 				LOG.debug(sensor.get());
 			} else {
-				LOG.debugf("Unsupported sensor tile: %s", text);
+				LOG.debugf("Unsupported sensor tile: %s", tile.text());
 			}
 		}
 		return result;
 	}
 
+	private static String readLabel(Element tile) {
+		Element header = tile.selectFirst("div.sensor-header");
+		if (header == null) {
+			header = tile.selectFirst("h3");
+		}
+		return header == null ? "" : header.text().trim();
+	}
+
+	/** Caption ({@code h5}) to value ({@code h4}) of all components of a tile, in page order. */
+	private static Map<String, String> readComponents(Element tile) {
+		Map<String, String> components = new LinkedHashMap<>();
+		for (Element component : tile.select("div.sensor-component")) {
+			Element caption = component.selectFirst("h5");
+			Element value = component.selectFirst("h4");
+			if (caption != null && value != null) {
+				components.putIfAbsent(caption.text().trim(), value.text().trim());
+			}
+		}
+		return components;
+	}
+
 	/**
-	 * Parses the plain text of a single sensor tile.
+	 * Builds a sensor from the label and the caption/value pairs of a tile.
+	 * Tiles without id or with a missing/unparsable timestamp and unknown sensor types are skipped.
 	 */
-	public Optional<Sensor> parseSingleSensorData(String text) {
-		return parseMultiSensor(text)
-				.or(() -> parseThermalSensor(text))
-				.or(() -> parseRainSensor(text));
-	}
-
-	private Optional<Sensor> parseMultiSensor(String text) {
-		Matcher m = MULTI_SENSOR.matcher(text);
-		if (!m.find()) {
+	Optional<Sensor> parseSensor(String label, Map<String, String> components) {
+		Sensor sensor;
+		if (components.containsKey(TEMP_IN)) {
+			sensor = multiSensor(label, components);
+		} else if (components.containsKey(TEMPERATURE)) {
+			sensor = thermalSensor(label, components);
+		} else if (components.containsKey(RAIN)) {
+			sensor = rainSensor(label, components);
+		} else {
 			return Optional.empty();
 		}
+		return fillHeader(sensor, label, components) ? Optional.of(sensor) : Optional.empty();
+	}
+
+	private static Sensor multiSensor(String label, Map<String, String> c) {
 		ThermalMultiSensor sensor = new ThermalMultiSensor();
-		if (!fillHeader(sensor, m)) {
-			return Optional.empty();
+		sensor.setChannel(1, parseFloat(c.get(TEMP_IN), label, TEMP_IN), parseInt(c.get(HUM_IN), label, HUM_IN));
+		for (int channel = 2; channel <= 4; channel++) {
+			String temp = "Temp " + (channel - 1);
+			String hum = "Hum " + (channel - 1);
+			sensor.setChannel(channel, parseFloat(c.get(temp), label, temp), parseInt(c.get(hum), label, hum));
 		}
-		for (int channel = 1; channel <= 4; channel++) {
-			int group = 2 + channel * 2;
-			sensor.setChannel(channel,
-					parseFloat(m.group(group), sensor, "temperature " + channel),
-					parseInt(m.group(group + 1), sensor, "humidity " + channel));
-		}
-		return Optional.of(sensor);
+		return sensor;
 	}
 
-	private Optional<Sensor> parseThermalSensor(String text) {
-		Matcher m = THERMAL_SENSOR.matcher(text);
-		if (!m.find()) {
-			return Optional.empty();
-		}
+	private static Sensor thermalSensor(String label, Map<String, String> c) {
 		ThermalSensor sensor = new ThermalSensor();
-		if (!fillHeader(sensor, m)) {
-			return Optional.empty();
-		}
-		sensor.setTemperature(parseFloat(m.group(4), sensor, "temperature"));
-		sensor.setHumidity(parseInt(m.group(5), sensor, "humidity"));
-		return Optional.of(sensor);
+		sensor.setTemperature(parseFloat(c.get(TEMPERATURE), label, TEMPERATURE));
+		sensor.setHumidity(parseInt(c.get(HUMIDITY), label, HUMIDITY));
+		return sensor;
 	}
 
-	private Optional<Sensor> parseRainSensor(String text) {
-		Matcher m = RAIN_SENSOR.matcher(text);
-		if (!m.find()) {
-			return Optional.empty();
-		}
+	private static Sensor rainSensor(String label, Map<String, String> c) {
 		RainSensor sensor = new RainSensor();
-		if (!fillHeader(sensor, m)) {
-			return Optional.empty();
-		}
-		sensor.setRainfall(parseFloat(m.group(4), sensor, "rainfall"));
-		return Optional.of(sensor);
+		sensor.setRainfall(parseFloat(c.get(RAIN), label, RAIN));
+		return sensor;
 	}
 
-	private static boolean fillHeader(Sensor sensor, Matcher m) {
-		sensor.setLabel(m.group(1));
-		sensor.setId(m.group(2));
+	private static boolean fillHeader(Sensor sensor, String label, Map<String, String> c) {
+		String id = c.getOrDefault(ID, "");
+		if (id.isBlank()) {
+			return false;
+		}
+		sensor.setLabel(label);
+		sensor.setId(id);
+		String timestamp = c.get(TIMESTAMP);
+		if (timestamp == null) {
+			LOG.warnf("Sensor %s (%s) has no timestamp", id, label);
+			return false;
+		}
 		try {
-			sensor.setTime(LocalDateTime.parse(m.group(3), TIMESTAMP_FORMAT));
+			sensor.setTime(LocalDateTime.parse(timestamp, TIMESTAMP_FORMAT));
 			return true;
 		} catch (DateTimeParseException e) {
-			LOG.warnf("Sensor %s (%s) has an unparsable timestamp: %s", sensor.getId(), sensor.getLabel(), m.group(3));
+			LOG.warnf("Sensor %s (%s) has an unparsable timestamp: %s", id, label, timestamp);
 			return false;
 		}
 	}
 
-	/** Parses a German decimal number; sensors without data ("---") yield 0. */
-	private static float parseFloat(String raw, Sensor sensor, String what) {
-		try {
-			return Float.parseFloat(raw.replace(',', '.'));
-		} catch (NumberFormatException e) {
-			LOG.warnf("Sensor %s (%s) delivers no %s: %s", sensor.getId(), sensor.getLabel(), what, raw);
-			return 0;
+	/**
+	 * Parses the leading (German) decimal number of a value like {@code "-6,5 C"}.
+	 * Missing values and values without data ({@code "---"}) yield {@code null}.
+	 */
+	static Float parseFloat(String raw, String label, String what) {
+		if (raw == null) {
+			return null;
 		}
+		Matcher m = NUMBER.matcher(raw.trim());
+		if (!m.find()) {
+			LOG.debugf("Sensor %s delivers no %s: %s", label, what, raw);
+			return null;
+		}
+		return Float.parseFloat(m.group().replace(',', '.'));
 	}
 
-	private static int parseInt(String raw, Sensor sensor, String what) {
-		try {
-			return Integer.parseInt(raw);
-		} catch (NumberFormatException e) {
-			LOG.warnf("Sensor %s (%s) delivers no %s: %s", sensor.getId(), sensor.getLabel(), what, raw);
-			return 0;
-		}
+	/** Like {@link #parseFloat}, rounded to an integer (e.g. humidity {@code "87%"}). */
+	static Integer parseInt(String raw, String label, String what) {
+		Float value = parseFloat(raw, label, what);
+		return value == null ? null : Math.round(value);
 	}
 
 	/**
@@ -158,7 +182,7 @@ public class SensorParser {
 	public SensorHistory parseSensorHistoryData(String html, SensorHistory history) {
 		Document document = Jsoup.parse(html);
 
-		history.setLabel(firstGroup(HISTORY_TITLE, document.select("h3").text()).orElse(""));
+		history.setLabel(firstGroup(HISTORY_TITLE, document.select("h3").text().trim()).orElse(""));
 
 		List<SensorDataPointStream> streams = history.getDataPointStreams();
 		for (Element caption : document.select("table.table-striped thead tr th.measurement")) {

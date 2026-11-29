@@ -9,6 +9,15 @@
 	<version>2.0.0</version>
 	<name>weatherhub-proxy</name>
 	<description>REST/JSON proxy for WeatherHub / Mobile Alerts sensors</description>
+	<url>https://github.com/IAmKonni/weatherhub-proxy</url>
+
+	<licenses>
+		<license>
+			<name>Apache-2.0</name>
+			<url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+			<distribution>repo</distribution>
+		</license>
+	</licenses>
 
 	<properties>
 		<maven.compiler.release>21</maven.compiler.release>

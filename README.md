@@ -114,6 +114,10 @@ The response should look like:
 ]
 ```
 
+If a sensor delivers no value (shown as `---` in the portal), the corresponding field is `null`
+(e.g. `"temperature": null`). Temperature-only sensors are returned as `ThermalSensor` with `"humidity": null`.
+Labels may contain spaces and special characters.
+
 Phone and sensor IDs must be alphanumeric; anything else is rejected with HTTP 400.
 If the portal cannot be reached, an empty result is returned.
 
@@ -157,3 +161,7 @@ docker build -f src/main/docker/Dockerfile.native-distroless -t weatherhub-proxy
 The GitHub Action runs the tests on every push and pull request, builds the native image
 and pushes it to Docker Hub on pushes to `master`. It needs the repository secrets
 `DOCKER_USER` and `DOCKER_PASSWORD` (a Docker Hub access token).
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).

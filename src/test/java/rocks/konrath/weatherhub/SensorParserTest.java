@@ -2,6 +2,7 @@ package rocks.konrath.weatherhub;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDateTime;
@@ -39,10 +40,56 @@ class SensorParserTest {
 	}
 
 	@Test
-	void sensorWithoutDataFallsBackToZero() {
+	void sensorWithoutDataYieldsNull() {
 		ThermalSensor sensor = assertInstanceOf(ThermalSensor.class, parseOverview().get("0320B7FB6650"));
-		assertEquals(0f, sensor.getTemperature());
-		assertEquals(0, sensor.getHumidity());
+		assertNull(sensor.getTemperature());
+		assertNull(sensor.getHumidity());
+	}
+
+	private static String tile(String label, String... captionsAndValues) {
+		StringBuilder html = new StringBuilder("<div class=\"sensor\"><div class=\"sensor-header\"><h3><a href=\"#\">")
+				.append(label).append("</a></h3></div>");
+		for (int i = 0; i < captionsAndValues.length; i += 2) {
+			html.append("<div class=\"sensor-component\"><h5>").append(captionsAndValues[i])
+					.append("</h5><h4>").append(captionsAndValues[i + 1]).append("</h4></div>");
+		}
+		return html.append("</div>").toString();
+	}
+
+	@Test
+	void keepsLabelsWithSpacesAndUmlauts() {
+		Sensor sensor = parser.parseAllSensorData(tile("Wohnzimmer oben (Süd)",
+				"ID", "0305E29CC32E", "Zeitpunkt", "23.09.2022 09:24:26",
+				"Temperatur", "21,5 C", "Luftfeuchte", "50%")).iterator().next();
+		assertEquals("Wohnzimmer oben (Süd)", sensor.getLabel());
+		assertEquals(21.5f, assertInstanceOf(ThermalSensor.class, sensor).getTemperature());
+	}
+
+	@Test
+	void componentOrderDoesNotMatter() {
+		ThermalSensor sensor = assertInstanceOf(ThermalSensor.class, parser.parseAllSensorData(tile("Keller",
+				"Luftfeuchte", "61%", "Temperatur", "12,3 °C",
+				"Zeitpunkt", "23.09.2022 09:24:26", "ID", "0305E29CC32E")).iterator().next());
+		assertEquals("0305E29CC32E", sensor.getId());
+		assertEquals(12.3f, sensor.getTemperature());
+		assertEquals(61, sensor.getHumidity());
+	}
+
+	@Test
+	void temperatureOnlySensorHasNoHumidity() {
+		ThermalSensor sensor = assertInstanceOf(ThermalSensor.class, parser.parseAllSensorData(tile("Kühlschrank",
+				"ID", "0205E29CC32E", "Zeitpunkt", "23.09.2022 09:24:26", "Temperatur", "4,1 C")).iterator().next());
+		assertEquals(4.1f, sensor.getTemperature());
+		assertNull(sensor.getHumidity());
+	}
+
+	@Test
+	void skipsTilesWithoutIdOrTimestamp() {
+		assertTrue(parser.parseAllSensorData(
+				tile("Ohne ID", "Zeitpunkt", "23.09.2022 09:24:26", "Temperatur", "4,1 C")
+						+ tile("Ohne Zeit", "ID", "0205E29CC32E", "Temperatur", "4,1 C")
+						+ tile("Kaputte Zeit", "ID", "0205E29CC32F", "Zeitpunkt", "gestern", "Temperatur", "4,1 C"))
+				.isEmpty());
 	}
 
 	@Test
@@ -92,6 +139,12 @@ class SensorParserTest {
 		assertEquals("Luftfeuchte", humidity.getName());
 		assertEquals("%", humidity.getUnit());
 		assertEquals(1, humidity.getValues().size(), "unparsable values are skipped");
+	}
+
+	@Test
+	void historyLabelMayContainSpaces() {
+		SensorHistory history = parser.parseSensorHistoryData("<h3>Wohnzimmer oben Messungen</h3>", new SensorHistory("X"));
+		assertEquals("Wohnzimmer oben", history.getLabel());
 	}
 
 	@Test
