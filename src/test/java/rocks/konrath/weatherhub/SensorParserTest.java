@@ -66,6 +66,26 @@ class SensorParserTest {
 	}
 
 	@Test
+	void labelDoesNotContainTheSensorId() {
+		String html = "<div class=\"sensor\"><div class=\"sensor-header\"><h3><a href=\"#\">Außen</a></h3>"
+				+ "<span>ID 0305E29CC32E</span></div>"
+				+ "<div class=\"sensor-component\"><h5>ID</h5><h4>0305E29CC32E</h4></div>"
+				+ "<div class=\"sensor-component\"><h5>Zeitpunkt</h5><h4>23.09.2022 09:24:26</h4></div>"
+				+ "<div class=\"sensor-component\"><h5>Temperatur</h5><h4>1,0 C</h4></div></div>";
+		assertEquals("Außen", parser.parseAllSensorData(html).iterator().next().getLabel());
+	}
+
+	@Test
+	void removesSensorIdFromLabelText() {
+		assertEquals("Außen", SensorParser.cleanLabel("Außen ID 0305E29CC32E", "0305E29CC32E"));
+		assertEquals("Außen", SensorParser.cleanLabel("Außen (0305E29CC32E)", "0305E29CC32E"));
+		assertEquals("Außen", SensorParser.cleanLabel("Außen 0305e29cc32e", "0305E29CC32E"));
+		assertEquals("Außen", SensorParser.cleanLabel("Außen - ID: 0305E29CC32E", "0305E29CC32E"));
+		assertEquals("Garten-Süd", SensorParser.cleanLabel("Garten-Süd", "0305E29CC32E"));
+		assertEquals("0305E29CC32E", SensorParser.cleanLabel("0305E29CC32E", "0305E29CC32E"));
+	}
+
+	@Test
 	void componentOrderDoesNotMatter() {
 		ThermalSensor sensor = assertInstanceOf(ThermalSensor.class, parser.parseAllSensorData(tile("Keller",
 				"Luftfeuchte", "61%", "Temperatur", "12,3 °C",

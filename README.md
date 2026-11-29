@@ -2,7 +2,19 @@
 
 [![Maven and Docker build](https://github.com/IAmKonni/weatherhub-proxy/actions/workflows/maven_and_docker.yml/badge.svg)](https://github.com/IAmKonni/weatherhub-proxy/actions/workflows/maven_and_docker.yml)
 
-weatherhub-proxy is a Quarkus-based implementation for reading Weatherhub / Mobile Alerts sensors from the web portal https://measurements.mobile-alerts.eu and exposing them via a REST interface in JSON format.
+weatherhub-proxy is a Quarkus-based implementation for reading Weatherhub / Mobile Alerts sensors and exposing them via a REST interface in JSON format.
+
+### Data sources
+
+* The **list of sensors and their names** come from the web portal https://measurements.mobile-alerts.eu
+  (the official API cannot list the sensors of a phone id). The portal is asked at most once per hour for it.
+* The **current values** come from the [official Mobile Alerts REST API](https://mobile-alerts.eu/info/public_server_api_documentation.pdf)
+  first. It additionally reports a low battery and when a sensor was last seen.
+* For sensors the REST API delivers no values for (unsupported types, no measurement) and whenever the
+  REST API is unavailable, the values of the portal are used.
+* Rain sensors: `rainfall` is the value of the portal (rain of a recent period, as before); API v2 additionally
+  returns `rainTotal`, the accumulated rain since the last reset from the REST API.
+* The **history** always comes from the portal.
 
 Supported sensors:
 
@@ -32,6 +44,9 @@ Optional environment variables:
 |---|---|---|
 | `WEATHERHUB_BASE_URL` | `https://measurements.mobile-alerts.eu/` | URL of the Mobile Alerts web portal |
 | `WEATHERHUB_TIMEOUT` | `PT15S` | Timeout for requests to the portal (ISO-8601 duration) |
+| `WEATHERHUB_API_ENABLED` | `true` | Use the official REST API for current values; `false` uses the portal only |
+| `WEATHERHUB_API_URL` | `https://www.data199.com/api/pv1/device/lastmeasurement` | URL of the official REST API |
+| `WEATHERHUB_DIRECTORY_TTL` | `PT1H` | How often the list of sensors and their names is read from the portal |
 | `WEATHERHUB_ZONE` | `Europe/Berlin` | Time zone of the portal; API v2 timestamps carry its offset |
 | `WEATHERHUB_CACHE_TTL` | `PT60S` | How long results are served from the cache without asking the portal again; `PT0S` disables caching |
 | `WEATHERHUB_CACHE_STALE_MAX_AGE` | `PT1H` | Maximum age of the last good result that is served while the portal is unavailable |
@@ -55,6 +70,7 @@ Besides the standard Quarkus metrics, `/q/metrics` (Prometheus format) contains:
 | `weatherhub_upstream_requests_seconds{page,outcome}` | Duration and count of requests to the portal (`outcome`: `success`, `http_4xx`, `http_5xx`, `io_error`, …) |
 | `weatherhub_upstream_last_success_seconds` | Time of the last successful portal request (epoch seconds) |
 | `weatherhub_cache_requests_total{cache,result}` | Cache usage (`result`: `hit`, `miss`, `stale`, `error`) |
+| `weatherhub_sensor_values_total{source}` | Sensor values by source (`api` = official REST API, `portal`) |
 | `weatherhub_parser_skipped_tiles_total` | Sensor tiles that could not be parsed; a rising value usually means the portal changed its HTML |
 
 This is an example docker-compose file that can be used.
@@ -92,6 +108,9 @@ Differences to v1:
 
 * `type` (`thermal`, `thermal-multi`, `rain`) instead of the Java class name in `sensorClass`
 * timestamps with offset, e.g. `2022-09-23T09:24:26+02:00`
+* `lowBattery` and `lastSeen` (last transmission, also without new measurement) for values from the REST API;
+  `null` for values from the portal
+* rain sensors: `rainTotal` (accumulated rain since the last reset) in addition to `rainfall`
 * multi sensors: indoor values in `temperature`/`humidity`, external channels in `channels`
 * history: stable keys (`measurement`: `temperature`, `humidity`, `rain`; `channel` for multi sensors) and units like `°C`
 * errors as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details (`application/problem+json`):
@@ -107,6 +126,8 @@ Differences to v1:
     "type": "thermal",
     "label": "Außen",
     "time": "2022-09-23T09:24:26+02:00",
+    "lowBattery": false,
+    "lastSeen": "2022-09-23T09:24:29+02:00",
     "temperature": 6.5,
     "humidity": 87
   },
@@ -115,6 +136,8 @@ Differences to v1:
     "type": "thermal-multi",
     "label": "Wohnen",
     "time": "2022-09-23T09:23:45+02:00",
+    "lowBattery": null,
+    "lastSeen": null,
     "temperature": 22.8,
     "humidity": 60,
     "channels": [

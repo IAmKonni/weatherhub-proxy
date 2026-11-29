@@ -1,0 +1,40 @@
+{
+  "devices": [
+    {
+      "deviceid": "0305E29CC32E",
+      "lastseen": 1795965221,
+      "lowbattery": false,
+      "measurement": { "idx": 436192, "ts": 1795965218, "c": 1795965221, "lb": false, "t1": -0.6, "h": 89.0 }
+    },
+    {
+      "deviceid": "0320B7FB6650",
+      "lastseen": 1795965350,
+      "lowbattery": true,
+      "measurement": { "idx": 418878, "ts": 1795965348, "c": 1795965350, "lb": true, "t1": 43530, "h": 66.0 }
+    },
+    {
+      "deviceid": "085148DB8CA0",
+      "lastseen": 1795962114,
+      "lowbattery": false,
+      "measurement": { "idx": 22773, "ts": 1795513412, "c": 1795513417, "lb": false, "sc": true, "t1": 7.3, "r": 28.122, "rf": 109, "rr": 0.258 }
+    },
+    {
+      "deviceid": "1236FB3D35A1",
+      "lastseen": 1782812169,
+      "lowbattery": false,
+      "measurement": { "idx": 7, "ts": 1782812164, "c": 1782812169, "lb": false, "t1": 26.3, "h": 53.0, "h3havg": 65295.0, "h24havg": 65295.0, "h7davg": 65295.0, "h30davg": 65295.0 }
+    },
+    {
+      "deviceid": "042167F6D4AB",
+      "lastseen": 1795965120,
+      "lowbattery": false,
+      "measurement": { "idx": 27667, "ts": 1795965118, "c": 1795965120, "lb": false, "t1": 22.2, "t2": 0.0, "h": 39.0 }
+    },
+    {
+      "deviceid": "115CCE323FAD",
+      "lastseen": 1782812224,
+      "lowbattery": false
+    }
+  ],
+  "success": true
+}

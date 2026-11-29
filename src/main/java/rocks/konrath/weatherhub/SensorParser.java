@@ -6,6 +6,7 @@ import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -92,11 +93,36 @@ public class SensorParser {
 	}
 
 	private static String readLabel(Element tile) {
-		Element header = tile.selectFirst("div.sensor-header");
+		Element header = tile.selectFirst("div.sensor-header h3");
+		if (header == null) {
+			header = tile.selectFirst("div.sensor-header");
+		}
 		if (header == null) {
 			header = tile.selectFirst("h3");
 		}
 		return header == null ? "" : header.text().trim();
+	}
+
+	/**
+	 * Removes the sensor id from a label (the portal may show it next to the name, e.g.
+	 * {@code "Außen ID 0305E29CC32E"} or {@code "Außen (0305E29CC32E)"}). A label that consists only of
+	 * the id is kept.
+	 */
+	static String cleanLabel(String label, String id) {
+		if (label == null || id == null || id.isBlank()) {
+			return label == null ? "" : label;
+		}
+		if (!label.toUpperCase(Locale.ROOT).contains(id.toUpperCase(Locale.ROOT))) {
+			return label;
+		}
+		String cleaned = label
+				.replaceAll("(?i)[\\s(\\[,:;|/-]*\\bID\\b[\\s:#]*" + Pattern.quote(id) + "[\\s)\\]]*", " ")
+				.replaceAll("(?i)[(\\[]\\s*" + Pattern.quote(id) + "\\s*[)\\]]", " ")
+				.replaceAll("(?i)(^|\\s)" + Pattern.quote(id) + "(?=\\s|$)", " ")
+				.replaceAll("\\s+", " ")
+				.replaceAll("[\\s,:;|/-]+$", "")
+				.trim();
+		return cleaned.isEmpty() ? label.trim() : cleaned;
 	}
 
 	/** Caption ({@code h5}) to value ({@code h4}) of all components of a tile, in page order. */
@@ -159,7 +185,7 @@ public class SensorParser {
 		if (id.isBlank()) {
 			return false;
 		}
-		sensor.setLabel(label);
+		sensor.setLabel(cleanLabel(label, id));
 		sensor.setId(id);
 		String timestamp = c.get(TIMESTAMP);
 		if (timestamp == null) {
