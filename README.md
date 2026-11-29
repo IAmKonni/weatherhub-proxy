@@ -270,7 +270,9 @@ docker build -f src/main/docker/Dockerfile.native-distroless -t weatherhub-proxy
 The GitHub Action runs the tests and builds the native image for amd64 and arm64 on every push and
 pull request. On pushes to `master` and on release tags it publishes the multi-arch image to Docker Hub
 (repository secrets `DOCKER_USER` and `DOCKER_PASSWORD`, a Docker Hub access token) and to GHCR
-(no secret needed). Dependabot opens weekly pull requests for Maven dependencies, GitHub Actions and
+(no secret needed). On pushes to `master` it also publishes this README as the description of the
+Docker Hub repository; for that, the Docker Hub access token in `DOCKER_PASSWORD` needs the scope
+"Read, Write, Delete". Dependabot opens weekly pull requests for Maven dependencies, GitHub Actions and
 base images.
 
 ### Releasing
@@ -284,7 +286,8 @@ base images.
    ```
 
 The workflow checks that the tag matches the version in `pom.xml`, publishes the image as `2.1.0`, `2.1`
-and `2` and creates a GitHub release with generated release notes.
+and `2` and creates a GitHub release with generated release notes. Alternatively, create the release in the
+GitHub UI with a new tag `v2.1.0`; the workflow then builds the images and keeps the existing release.
 
 ## License
 

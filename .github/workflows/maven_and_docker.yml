@@ -4,6 +4,7 @@ name: Maven and Docker build
 # Push to master: additionally publishes the multi-arch image as `latest` and `<commit sha>`.
 # Tag v*: additionally publishes `<version>`, `<major>.<minor>`, `<major>` and creates a GitHub release.
 # Images go to Docker Hub (secrets DOCKER_USER / DOCKER_PASSWORD) and to GHCR (GITHUB_TOKEN).
+# Push to master also publishes README.md as the description on Docker Hub.
 
 on:
   push:
@@ -223,7 +224,34 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The release may already exist if it was created in the GitHub UI or via the API (which creates the tag).
       - name: Create release with generated notes
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --verify-tag --generate-notes
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
+            echo "Release ${GITHUB_REF_NAME} already exists"
+          else
+            gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --verify-tag --generate-notes
+          fi
+
+  dockerhub-description:
+    name: Docker Hub description
+    needs: publish
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # Publishes README.md as the repository description on Docker Hub. Relative links are turned
+      # into absolute GitHub links. DOCKER_PASSWORD must be a token with "Read, Write, Delete" scope.
+      - name: Update Docker Hub description
+        uses: peter-evans/dockerhub-description@v5
+        with:
+          username: ${{ secrets.DOCKER_USER }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+          repository: ${{ secrets.DOCKER_USER }}/${{ env.IMAGE_NAME }}
+          short-description: REST/JSON proxy for Mobile Alerts / WeatherHub sensors (amd64, arm64)
+          readme-filepath: ./README.md
+          enable-url-completion: true
