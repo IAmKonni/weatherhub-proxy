@@ -102,6 +102,17 @@ components:
           format: date-time
           examples:
           - 2022-09-22T14:13:16+02:00
+        lowBattery:
+          type: boolean
+          description: true if the sensor reports a low battery; null if unknown (values
+            from the portal)
+        lastSeen:
+          type: string
+          description: "When the sensor last transmitted, also without a new measurement\
+            \ (ISO-8601 with offset); null if unknown"
+          format: date-time
+          examples:
+          - 2022-09-23T09:25:03+02:00
         rainfall:
           type: number
           format: float
@@ -251,6 +262,17 @@ components:
           format: date-time
           examples:
           - 2022-09-23T09:23:45+02:00
+        lowBattery:
+          type: boolean
+          description: true if the sensor reports a low battery; null if unknown (values
+            from the portal)
+        lastSeen:
+          type: string
+          description: "When the sensor last transmitted, also without a new measurement\
+            \ (ISO-8601 with offset); null if unknown"
+          format: date-time
+          examples:
+          - 2022-09-23T09:25:03+02:00
         temperature:
           type: number
           format: float
@@ -295,6 +317,17 @@ components:
           format: date-time
           examples:
           - 2022-09-23T09:24:26+02:00
+        lowBattery:
+          type: boolean
+          description: true if the sensor reports a low battery; null if unknown (values
+            from the portal)
+        lastSeen:
+          type: string
+          description: "When the sensor last transmitted, also without a new measurement\
+            \ (ISO-8601 with offset); null if unknown"
+          format: date-time
+          examples:
+          - 2022-09-23T09:25:03+02:00
         temperature:
           type: number
           format: float
