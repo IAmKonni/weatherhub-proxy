@@ -6,10 +6,12 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -61,6 +63,10 @@ public class WeatherhubClient {
 	@ConfigProperty(name = "weatherhub.timeout", defaultValue = "PT15S")
 	Duration timeout;
 
+	/** Time zone of the portal; used for the day boundaries of the history request. */
+	@ConfigProperty(name = "weatherhub.zone", defaultValue = "Europe/Berlin")
+	String zone;
+
 	@Inject
 	MeterRegistry registry;
 
@@ -72,6 +78,9 @@ public class WeatherhubClient {
 
 	@PostConstruct
 	void init() {
+		if (zone != null) {
+			clock = clock.withZone(ZoneId.of(zone));
+		}
 		httpClient = HttpClient.newBuilder()
 				.connectTimeout(timeout)
 				.followRedirects(HttpClient.Redirect.NORMAL)
@@ -86,12 +95,24 @@ public class WeatherhubClient {
 		return post(PAGE_OVERVIEW, baseUrl, phoneId, Map.of("phoneid", phoneId));
 	}
 
-	/** HTML of the measurement detail page of one sensor, covering the last days. */
+	/** HTML of the measurement detail page of one sensor, covering the last {@value #HISTORY_DAYS} days. */
 	@Retry(maxRetries = 1, delay = 1, delayUnit = ChronoUnit.SECONDS, retryOn = WeatherhubTransientException.class)
 	@CircuitBreaker(requestVolumeThreshold = 4, failureRatio = 0.75, delay = 60, delayUnit = ChronoUnit.SECONDS)
 	public String fetchHistoryPage(String phoneId, String sensorId) {
-		ZonedDateTime to = LocalDate.now(clock).plusDays(1).atStartOfDay(clock.getZone());
-		ZonedDateTime from = to.minusDays(HISTORY_DAYS);
+		LocalDate toExclusive = LocalDate.now(clock).plusDays(1);
+		return history(phoneId, sensorId, toExclusive.minusDays(HISTORY_DAYS), toExclusive);
+	}
+
+	/** HTML of the measurement detail page of one sensor for the days {@code [from, toExclusive)}. */
+	@Retry(maxRetries = 1, delay = 1, delayUnit = ChronoUnit.SECONDS, retryOn = WeatherhubTransientException.class)
+	@CircuitBreaker(requestVolumeThreshold = 4, failureRatio = 0.75, delay = 60, delayUnit = ChronoUnit.SECONDS)
+	public String fetchHistoryPage(String phoneId, String sensorId, LocalDate from, LocalDate toExclusive) {
+		return history(phoneId, sensorId, from, toExclusive);
+	}
+
+	private String history(String phoneId, String sensorId, LocalDate fromDate, LocalDate toExclusive) {
+		ZonedDateTime to = toExclusive.atStartOfDay(clock.getZone());
+		ZonedDateTime from = fromDate.atStartOfDay(clock.getZone());
 
 		Map<String, String> form = new LinkedHashMap<>();
 		form.put("deviceid", sensorId);
@@ -131,6 +152,10 @@ public class WeatherhubClient {
 			String message = "Weatherhub portal answered HTTP " + status + " for " + uri;
 			LOG.error(message);
 			throw status >= 500 ? new WeatherhubTransientException(message) : new WeatherhubException(message);
+		} catch (HttpTimeoutException e) {
+			outcome = "timeout";
+			LOG.errorf("Request to %s timed out", uri);
+			throw new WeatherhubTimeoutException("Request to " + uri + " timed out", e);
 		} catch (IOException e) {
 			LOG.errorf("Request to %s failed: %s", uri, e.toString());
 			throw new WeatherhubTransientException("Request to " + uri + " failed", e);

@@ -1,0 +1,571 @@
+---
+openapi: 3.1.0
+components:
+  schemas:
+    ChannelV2:
+      description: External channel of a multi sensor
+      type: object
+      properties:
+        channel:
+          type: integer
+          format: int32
+          description: Channel number (1 to 3)
+          examples:
+          - 1
+        temperature:
+          type: number
+          format: float
+          description: Temperature in °C; null if the channel delivers no value
+          examples:
+          - 23.1
+        humidity:
+          type: integer
+          format: int32
+          description: Relative humidity in %; null if the channel delivers no value
+          examples:
+          - 46
+    DataPointV2:
+      description: A single value at a point in time
+      type: object
+      properties:
+        time:
+          type: string
+          description: Time of the measurement (ISO-8601 with offset)
+          format: date-time
+          examples:
+          - 2022-09-23T09:24:26+02:00
+        value:
+          type: number
+          format: float
+          description: Measured value in the unit of the series
+          examples:
+          - 6.5
+    LocalDateTime:
+      type: string
+      format: date-time
+      examples:
+      - 2022-03-10T12:15:50
+    Problem:
+      description: Error response according to RFC 9457 (media type application/problem+json)
+      type: object
+      properties:
+        type:
+          type: string
+          description: Problem type
+          examples:
+          - about:blank
+        title:
+          type: string
+          description: Short summary
+          examples:
+          - Bad Gateway
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code
+          examples:
+          - 502
+        detail:
+          type: string
+          description: Explanation of this occurrence
+          examples:
+          - The Mobile Alerts portal is unavailable
+        instance:
+          type: string
+          description: Request path
+          examples:
+          - /api/v2/phones/123456789012/sensors
+    RainSensorV2:
+      description: Rain gauge
+      type: object
+      properties:
+        id:
+          type: string
+          description: Sensor id
+          examples:
+          - 085148DB8CA0
+        type:
+          type: string
+          description: Sensor type
+          examples:
+          - rain
+          enum:
+          - rain
+        label:
+          type: string
+          description: Name of the sensor in the app
+          examples:
+          - Regensensor
+        time:
+          type: string
+          description: Time of the measurement (ISO-8601 with offset)
+          format: date-time
+          examples:
+          - 2022-09-22T14:13:16+02:00
+        rainfall:
+          type: number
+          format: float
+          description: Rainfall in mm as shown by the portal; null if no value
+          examples:
+          - 0.5
+    Sensor:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        time:
+          $ref: "#/components/schemas/LocalDateTime"
+        sensorClass:
+          type: string
+    SensorDataPoint:
+      type: object
+      properties:
+        time:
+          $ref: "#/components/schemas/LocalDateTime"
+        value:
+          type: number
+          format: float
+    SensorDataPointStream:
+      type: object
+      properties:
+        name:
+          type: string
+        unit:
+          type: string
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/SensorDataPoint"
+    SensorHistory:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        dataPointStreams:
+          type: array
+          items:
+            $ref: "#/components/schemas/SensorDataPointStream"
+    SensorHistoryV2:
+      description: Measurement history of one sensor
+      type: object
+      properties:
+        id:
+          type: string
+          description: Sensor id
+          examples:
+          - 0305E29CC32E
+        label:
+          type: string
+          description: Name of the sensor in the app
+          examples:
+          - Außen
+        from:
+          type: string
+          description: First day of the period (inclusive)
+          format: date
+          examples:
+          - 2022-09-19
+        to:
+          type: string
+          description: Last day of the period (inclusive)
+          format: date
+          examples:
+          - 2022-09-23
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/SeriesV2"
+          description: One series per measurement
+    SensorV2:
+      oneOf:
+      - $ref: "#/components/schemas/ThermalSensorV2"
+      - $ref: "#/components/schemas/ThermalMultiSensorV2"
+      - $ref: "#/components/schemas/RainSensorV2"
+      description: A sensor with its latest measurement. The fields depend on `type`.
+      discriminator:
+        propertyName: type
+        mapping:
+          thermal: "#/components/schemas/ThermalSensorV2"
+          thermal-multi: "#/components/schemas/ThermalMultiSensorV2"
+          rain: "#/components/schemas/RainSensorV2"
+      type: object
+    SeriesV2:
+      type: object
+      description: "All values of one measurement of a sensor, newest first as delivered\
+        \ by the portal"
+      properties:
+        measurement:
+          type: string
+          description: "Measurement: temperature, humidity, rain or a slug of the\
+            \ portal caption for unknown ones"
+          examples:
+          - temperature
+        channel:
+          type: integer
+          format: int32
+          description: Channel of a multi sensor (1 to 3); null for the main/indoor
+            value
+        unit:
+          type: string
+          description: Unit
+          examples:
+          - °C
+        name:
+          type: string
+          description: Original caption on the portal
+          examples:
+          - Temperatur
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataPointV2"
+          description: Values
+    ThermalMultiSensorV2:
+      description: Base station with indoor values and up to three external channels
+      type: object
+      properties:
+        id:
+          type: string
+          description: Sensor id
+          examples:
+          - 115CCE323FAD
+        type:
+          type: string
+          description: Sensor type
+          examples:
+          - thermal-multi
+          enum:
+          - thermal-multi
+        label:
+          type: string
+          description: Name of the sensor in the app
+          examples:
+          - Wohnen
+        time:
+          type: string
+          description: Time of the measurement (ISO-8601 with offset)
+          format: date-time
+          examples:
+          - 2022-09-23T09:23:45+02:00
+        temperature:
+          type: number
+          format: float
+          description: Indoor temperature in °C; null if no value
+          examples:
+          - 22.8
+        humidity:
+          type: integer
+          format: int32
+          description: Indoor relative humidity in %; null if no value
+          examples:
+          - 60
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChannelV2"
+          description: External channels
+    ThermalSensorV2:
+      description: Temperature (and humidity) sensor
+      type: object
+      properties:
+        id:
+          type: string
+          description: Sensor id
+          examples:
+          - 0305E29CC32E
+        type:
+          type: string
+          description: Sensor type
+          examples:
+          - thermal
+          enum:
+          - thermal
+        label:
+          type: string
+          description: Name of the sensor in the app
+          examples:
+          - Wohnzimmer oben
+        time:
+          type: string
+          description: Time of the measurement (ISO-8601 with offset)
+          format: date-time
+          examples:
+          - 2022-09-23T09:24:26+02:00
+        temperature:
+          type: number
+          format: float
+          description: Temperature in °C; null if the sensor delivers no value
+          examples:
+          - 21.4
+        humidity:
+          type: integer
+          format: int32
+          description: Relative humidity in %; null if not measured or no value
+          examples:
+          - 54
+tags:
+- name: Sensors v1 (deprecated)
+  description: "Original API, kept for compatibility. Use API v2 for new integrations."
+- name: Sensors v2
+  description: Current values and history of Mobile Alerts / WeatherHub sensors
+paths:
+  /api/v2/phones/{phoneId}/sensors:
+    get:
+      summary: List all sensors of a phone id
+      tags:
+      - Sensors v2
+      parameters:
+      - description: Phone id from the WeatherHub / Mobile Alerts app
+        example: "123456789012"
+        name: phoneId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Sensors with their latest measurement
+          headers:
+            Age:
+              description: Seconds since the data was fetched from the portal
+              schema:
+                type: integer
+            X-Weatherhub-Stale:
+              description: '`true` if the portal is unavailable and older data is
+                served'
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SensorV2"
+        "400":
+          description: Invalid phone id
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: The portal answered with an error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Requests to the portal are paused after repeated failures
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "504":
+          description: The portal did not answer in time
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v2/phones/{phoneId}/sensors/{sensorId}:
+    get:
+      summary: Get one sensor
+      tags:
+      - Sensors v2
+      parameters:
+      - description: Phone id from the WeatherHub / Mobile Alerts app
+        example: "123456789012"
+        name: phoneId
+        in: path
+        required: true
+        schema:
+          type: string
+      - description: Sensor id
+        example: 0305E29CC32E
+        name: sensorId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: The sensor with its latest measurement
+          headers:
+            Age:
+              description: Seconds since the data was fetched from the portal
+              schema:
+                type: integer
+            X-Weatherhub-Stale:
+              description: '`true` if the portal is unavailable and older data is
+                served'
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SensorV2"
+        "400":
+          description: Invalid phone or sensor id
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: No such sensor for this phone id
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: The portal answered with an error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Requests to the portal are paused after repeated failures
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "504":
+          description: The portal did not answer in time
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v2/phones/{phoneId}/sensors/{sensorId}/history:
+    get:
+      summary: Get the measurement history of one sensor
+      description: "Returns the measurements of the days `from` to `to` (inclusive,\
+        \ portal time zone). Without parameters the last 5 days including today are\
+        \ returned. The period may span at most 31 days; the portal may deliver fewer\
+        \ values for long periods."
+      tags:
+      - Sensors v2
+      parameters:
+      - description: Phone id from the WeatherHub / Mobile Alerts app
+        example: "123456789012"
+        name: phoneId
+        in: path
+        required: true
+        schema:
+          type: string
+      - description: Sensor id
+        example: 0305E29CC32E
+        name: sensorId
+        in: path
+        required: true
+        schema:
+          type: string
+      - description: "First day (ISO date, inclusive); default: 4 days before `to`"
+        example: 2022-09-19
+        schema:
+          format: date
+          type: string
+        name: from
+        in: query
+      - description: "Last day (ISO date, inclusive); default: today"
+        example: 2022-09-23
+        schema:
+          format: date
+          type: string
+        name: to
+        in: query
+      responses:
+        "200":
+          description: The history
+          headers:
+            Age:
+              description: Seconds since the data was fetched from the portal
+              schema:
+                type: integer
+            X-Weatherhub-Stale:
+              description: '`true` if the portal is unavailable and older data is
+                served'
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SensorHistoryV2"
+        "400":
+          description: Invalid id or period
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: The portal answered with an error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Requests to the portal are paused after repeated failures
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "504":
+          description: The portal did not answer in time
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /sensor/all/{phoneId}:
+    get:
+      summary: "List all sensors of a phone id (deprecated, use API v2)"
+      deprecated: true
+      tags:
+      - Sensors v1 (deprecated)
+      parameters:
+      - name: phoneId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                uniqueItems: true
+                items:
+                  $ref: "#/components/schemas/Sensor"
+  /sensorHistory/{phoneId}/{sensorId}:
+    get:
+      summary: "History of a sensor (deprecated, use API v2)"
+      deprecated: true
+      tags:
+      - Sensors v1 (deprecated)
+      parameters:
+      - name: phoneId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: sensorId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SensorHistory"
+info:
+  title: weatherhub-proxy API
+  version: "2"
+  description: REST/JSON proxy for Mobile Alerts / WeatherHub sensors. Use API v2
+    for new integrations.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0

@@ -5,12 +5,12 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 
-final class TestResources {
+public final class TestResources {
 
 	private TestResources() {
 	}
 
-	static String read(String name) {
+	public static String read(String name) {
 		try (InputStream in = TestResources.class.getResourceAsStream("/" + name)) {
 			if (in == null) {
 				throw new IllegalArgumentException("Missing test resource " + name);
