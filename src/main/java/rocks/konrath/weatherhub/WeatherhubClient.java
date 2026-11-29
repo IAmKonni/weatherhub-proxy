@@ -12,21 +12,34 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
+import org.eclipse.microprofile.faulttolerance.Retry;
 import org.jboss.logging.Logger;
+
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 
 /**
  * Fetches the raw HTML pages from the Mobile Alerts web portal.
  * <p>
- * Network or HTTP errors are logged and result in an empty page, so the REST API keeps
- * answering with an empty result instead of an error (unchanged API behaviour).
+ * Failures are reported as {@link WeatherhubException}; temporary ones (network errors, timeouts,
+ * HTTP 5xx) as {@link WeatherhubTransientException}, which are retried once. If most of the recent
+ * requests fail, a circuit breaker stops calling the portal for a minute and fails fast with a
+ * {@code CircuitBreakerOpenException}.
+ * <p>
+ * Metrics: {@code weatherhub_upstream_requests_seconds{page,outcome}} and
+ * {@code weatherhub_upstream_last_success_seconds} (epoch seconds of the last successful request).
  */
 @ApplicationScoped
 public class WeatherhubClient {
@@ -39,13 +52,21 @@ public class WeatherhubClient {
 	private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 	private static final int HISTORY_DAYS = 5;
 
+	static final String PAGE_OVERVIEW = "overview";
+	static final String PAGE_HISTORY = "history";
+
 	@ConfigProperty(name = "weatherhub.base-url", defaultValue = "https://measurements.mobile-alerts.eu/")
 	URI baseUrl;
 
 	@ConfigProperty(name = "weatherhub.timeout", defaultValue = "PT15S")
 	Duration timeout;
 
+	@Inject
+	MeterRegistry registry;
+
 	Clock clock = Clock.systemDefaultZone();
+
+	private final AtomicLong lastSuccessEpochSeconds = new AtomicLong();
 
 	private HttpClient httpClient;
 
@@ -55,14 +76,19 @@ public class WeatherhubClient {
 				.connectTimeout(timeout)
 				.followRedirects(HttpClient.Redirect.NORMAL)
 				.build();
+		registry.gauge("weatherhub.upstream.last.success.seconds", lastSuccessEpochSeconds);
 	}
 
 	/** HTML of the overview page listing all sensors of the given phone id. */
+	@Retry(maxRetries = 1, delay = 1, delayUnit = ChronoUnit.SECONDS, retryOn = WeatherhubTransientException.class)
+	@CircuitBreaker(requestVolumeThreshold = 4, failureRatio = 0.75, delay = 60, delayUnit = ChronoUnit.SECONDS)
 	public String fetchOverviewPage(String phoneId) {
-		return post(baseUrl, phoneId, Map.of("phoneid", phoneId));
+		return post(PAGE_OVERVIEW, baseUrl, phoneId, Map.of("phoneid", phoneId));
 	}
 
 	/** HTML of the measurement detail page of one sensor, covering the last days. */
+	@Retry(maxRetries = 1, delay = 1, delayUnit = ChronoUnit.SECONDS, retryOn = WeatherhubTransientException.class)
+	@CircuitBreaker(requestVolumeThreshold = 4, failureRatio = 0.75, delay = 60, delayUnit = ChronoUnit.SECONDS)
 	public String fetchHistoryPage(String phoneId, String sensorId) {
 		ZonedDateTime to = LocalDate.now(clock).plusDays(1).atStartOfDay(clock.getZone());
 		ZonedDateTime from = to.minusDays(HISTORY_DAYS);
@@ -77,10 +103,10 @@ public class WeatherhubClient {
 		form.put("to", DATE_FORMAT.format(to) + " 00:00");
 		form.put("area", "week");
 
-		return post(baseUrl.resolve("Home/MeasurementDetails"), phoneId, form);
+		return post(PAGE_HISTORY, baseUrl.resolve("Home/MeasurementDetails"), phoneId, form);
 	}
 
-	private String post(URI uri, String phoneId, Map<String, String> form) {
+	private String post(String page, URI uri, String phoneId, Map<String, String> form) {
 		HttpRequest request = HttpRequest.newBuilder(uri)
 				.timeout(timeout)
 				.header("Accept", "text/html")
@@ -90,20 +116,30 @@ public class WeatherhubClient {
 				.header("Cookie", "PhoneID=" + encode(phoneId))
 				.POST(HttpRequest.BodyPublishers.ofString(formEncode(form)))
 				.build();
+
+		Timer.Sample sample = Timer.start(registry);
+		String outcome = "io_error";
 		try {
 			HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-			if (response.statusCode() / 100 != 2) {
-				LOG.errorf("Weatherhub portal answered HTTP %d for %s", response.statusCode(), uri);
-				return "";
+			int status = response.statusCode();
+			if (status / 100 == 2) {
+				outcome = "success";
+				lastSuccessEpochSeconds.set(clock.instant().getEpochSecond());
+				return response.body();
 			}
-			return response.body();
+			outcome = "http_" + (status / 100) + "xx";
+			String message = "Weatherhub portal answered HTTP " + status + " for " + uri;
+			LOG.error(message);
+			throw status >= 500 ? new WeatherhubTransientException(message) : new WeatherhubException(message);
 		} catch (IOException e) {
-			LOG.errorf(e, "Request to %s failed", uri);
-			return "";
+			LOG.errorf("Request to %s failed: %s", uri, e.toString());
+			throw new WeatherhubTransientException("Request to " + uri + " failed", e);
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-			LOG.errorf("Request to %s was interrupted", uri);
-			return "";
+			outcome = "interrupted";
+			throw new WeatherhubException("Request to " + uri + " was interrupted", e);
+		} finally {
+			sample.stop(registry.timer("weatherhub.upstream.requests", "page", page, "outcome", outcome));
 		}
 	}
 

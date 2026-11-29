@@ -14,10 +14,7 @@ import jakarta.ws.rs.core.MediaType;
 public class SensorHistoryResource {
 
 	@Inject
-	WeatherhubClient client;
-
-	@Inject
-	SensorParser parser;
+	SensorService service;
 
 	@GET
 	@Path("/{phoneId}/{sensorId}")
@@ -25,7 +22,6 @@ public class SensorHistoryResource {
 			@PathParam("sensorId") String sensorId) {
 		requireValidId(phoneId, "phoneId");
 		requireValidId(sensorId, "sensorId");
-		String html = client.fetchHistoryPage(phoneId, sensorId);
-		return parser.parseSensorHistoryData(html, new SensorHistory(sensorId));
+		return service.getSensorHistory(phoneId, sensorId);
 	}
 }

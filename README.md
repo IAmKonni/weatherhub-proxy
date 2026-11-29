@@ -20,9 +20,29 @@ Optional environment variables:
 |---|---|---|
 | `WEATHERHUB_BASE_URL` | `https://measurements.mobile-alerts.eu/` | URL of the Mobile Alerts web portal |
 | `WEATHERHUB_TIMEOUT` | `PT15S` | Timeout for requests to the portal (ISO-8601 duration) |
+| `WEATHERHUB_CACHE_TTL` | `PT60S` | How long results are served from the cache without asking the portal again; `PT0S` disables caching |
+| `WEATHERHUB_CACHE_STALE_MAX_AGE` | `PT1H` | Maximum age of the last good result that is served while the portal is unavailable |
 | `QUARKUS_LOG_CATEGORY__ROCKS_KONRATH__LEVEL` | `INFO` | Set to `DEBUG` to log requests and parser details |
 
 Health and metrics endpoints: `/q/health`, `/q/health/live`, `/q/health/ready`, `/q/metrics`.
+
+### Caching and resilience
+
+The sensors only transmit every few minutes, so results are cached per phone id (and per sensor for the
+history). Failed requests to the portal (network errors, timeouts, HTTP 5xx) are retried once. If most of
+the recent requests fail, a circuit breaker pauses requests to the portal for one minute. While the portal
+is unavailable, the last good result is served (up to `WEATHERHUB_CACHE_STALE_MAX_AGE`).
+
+### Metrics
+
+Besides the standard Quarkus metrics, `/q/metrics` (Prometheus format) contains:
+
+| Metric | Description |
+|---|---|
+| `weatherhub_upstream_requests_seconds{page,outcome}` | Duration and count of requests to the portal (`outcome`: `success`, `http_4xx`, `http_5xx`, `io_error`, …) |
+| `weatherhub_upstream_last_success_seconds` | Time of the last successful portal request (epoch seconds) |
+| `weatherhub_cache_requests_total{cache,result}` | Cache usage (`result`: `hit`, `miss`, `stale`, `error`) |
+| `weatherhub_parser_skipped_tiles_total` | Sensor tiles that could not be parsed; a rising value usually means the portal changed its HTML |
 
 This is an example docker-compose file that can be used.
 
@@ -119,7 +139,7 @@ If a sensor delivers no value (shown as `---` in the portal), the corresponding 
 Labels may contain spaces and special characters.
 
 Phone and sensor IDs must be alphanumeric; anything else is rejected with HTTP 400.
-If the portal cannot be reached, an empty result is returned.
+If the portal cannot be reached and no recent result is cached, an empty result is returned.
 
 ## Querying the history of a single sensor
 

@@ -19,16 +19,13 @@ public class SensorResource {
 	static final Pattern ID_PATTERN = Pattern.compile("[A-Za-z0-9]{1,64}");
 
 	@Inject
-	WeatherhubClient client;
-
-	@Inject
-	SensorParser parser;
+	SensorService service;
 
 	@GET
 	@Path("/all/{phoneId}")
 	public Set<Sensor> getSensorDataWithGivenPhoneId(@PathParam("phoneId") String phoneId) {
 		requireValidId(phoneId, "phoneId");
-		return parser.parseAllSensorData(client.fetchOverviewPage(phoneId));
+		return service.getSensors(phoneId);
 	}
 
 	static void requireValidId(String value, String name) {
