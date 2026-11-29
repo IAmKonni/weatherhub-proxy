@@ -39,17 +39,18 @@ final class V2Mapper {
 	Optional<SensorV2> sensor(Sensor sensor) {
 		if (sensor instanceof ThermalMultiSensor m) {
 			return Optional.of(new ThermalMultiSensorV2(m.getId(), ThermalMultiSensorV2.TYPE, m.getLabel(), time(m.getTime()),
-					m.getTemperature(), m.getHumidity(),
+					m.getLowBattery(), time(m.getLastSeen()), m.getTemperature(), m.getHumidity(),
 					List.of(new ChannelV2(1, m.getTemperature2(), m.getHumidity2()),
 							new ChannelV2(2, m.getTemperature3(), m.getHumidity3()),
 							new ChannelV2(3, m.getTemperature4(), m.getHumidity4()))));
 		}
 		if (sensor instanceof ThermalSensor t) {
 			return Optional.of(new ThermalSensorV2(t.getId(), ThermalSensorV2.TYPE, t.getLabel(), time(t.getTime()),
-					t.getTemperature(), t.getHumidity()));
+					t.getLowBattery(), time(t.getLastSeen()), t.getTemperature(), t.getHumidity()));
 		}
 		if (sensor instanceof RainSensor r) {
-			return Optional.of(new RainSensorV2(r.getId(), RainSensorV2.TYPE, r.getLabel(), time(r.getTime()), r.getRainfall()));
+			return Optional.of(new RainSensorV2(r.getId(), RainSensorV2.TYPE, r.getLabel(), time(r.getTime()),
+					r.getLowBattery(), time(r.getLastSeen()), r.getRainfall()));
 		}
 		return Optional.empty();
 	}

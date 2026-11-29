@@ -20,4 +20,8 @@ public sealed interface SensorV2 permits ThermalSensorV2, ThermalMultiSensorV2, 
 	String label();
 
 	String time();
+
+	Boolean lowBattery();
+
+	String lastSeen();
 }
