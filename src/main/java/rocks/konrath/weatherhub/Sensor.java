@@ -2,6 +2,8 @@ package rocks.konrath.weatherhub;
 
 import java.time.LocalDateTime;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
@@ -21,8 +23,14 @@ public class Sensor {
 	private String id;
 	private String label;
 	private LocalDateTime time;
+	@JsonIgnore
+	@Schema(hidden = true)
 	private Boolean lowBattery;
+	@JsonIgnore
+	@Schema(hidden = true)
 	private LocalDateTime lastSeen;
+	@JsonIgnore
+	@Schema(hidden = true)
 	private String source = SOURCE_PORTAL;
 
 	/** Values read from the HTML portal. */
@@ -56,30 +64,39 @@ public class Sensor {
 
 	/** {@code true} if the sensor reports a low battery; {@code null} if unknown. */
 	@JsonIgnore
+	@Schema(hidden = true)
 	public Boolean getLowBattery() {
 		return lowBattery;
 	}
 
+	@JsonIgnore
+	@Schema(hidden = true)
 	public void setLowBattery(Boolean lowBattery) {
 		this.lowBattery = lowBattery;
 	}
 
 	/** When the sensor last transmitted (also without new measurement); {@code null} if unknown. */
 	@JsonIgnore
+	@Schema(hidden = true)
 	public LocalDateTime getLastSeen() {
 		return lastSeen;
 	}
 
+	@JsonIgnore
+	@Schema(hidden = true)
 	public void setLastSeen(LocalDateTime lastSeen) {
 		this.lastSeen = lastSeen;
 	}
 
 	/** Where the values come from: {@link #SOURCE_API} or {@link #SOURCE_PORTAL}. */
 	@JsonIgnore
+	@Schema(hidden = true)
 	public String getSource() {
 		return source;
 	}
 
+	@JsonIgnore
+	@Schema(hidden = true)
 	public void setSource(String source) {
 		this.source = source;
 	}
