@@ -3,8 +3,10 @@ package rocks.konrath.weatherhub;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +45,9 @@ class SensorResourceTest {
 				.body("find { it.id == '0305E29CC32E' }.sensorClass", is("rocks.konrath.weatherhub.ThermalSensor"))
 				.body("find { it.id == '085148DB8CA0' }.rainfall", is(0.5f))
 				.body("find { it.id == '115CCE323FAD' }.humidity4", is(49))
+				.body("find { it.id == '0320B7FB6650' }", hasKey("temperature"))
+				.body("find { it.id == '0320B7FB6650' }.temperature", nullValue())
+				.body("find { it.id == '0320B7FB6650' }.humidity", nullValue())
 				.body("find { it.id == '115CCE323FAD' }.sensorClass",
 						is("rocks.konrath.weatherhub.ThermalMultiSensor"));
 	}

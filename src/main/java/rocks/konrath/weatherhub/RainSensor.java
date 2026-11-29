@@ -2,17 +2,17 @@ package rocks.konrath.weatherhub;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
 
-/** Rainfall sensor (value in mm). */
+/** Rainfall sensor (value in mm, {@code null} if the sensor delivers no value). */
 @RegisterForReflection
 public class RainSensor extends Sensor {
 
-	private float rainfall;
+	private Float rainfall;
 
-	public float getRainfall() {
+	public Float getRainfall() {
 		return rainfall;
 	}
 
-	public void setRainfall(float rainfall) {
+	public void setRainfall(Float rainfall) {
 		this.rainfall = rainfall;
 	}
 

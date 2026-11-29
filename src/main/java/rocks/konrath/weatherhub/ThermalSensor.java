@@ -2,26 +2,29 @@ package rocks.konrath.weatherhub;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
 
-/** Temperature / humidity sensor. */
+/**
+ * Temperature / humidity sensor. Values are {@code null} if the sensor delivers no value
+ * (e.g. "---" on the portal or a sensor without humidity measurement).
+ */
 @RegisterForReflection
 public class ThermalSensor extends Sensor {
 
-	private float temperature;
-	private int humidity;
+	private Float temperature;
+	private Integer humidity;
 
-	public float getTemperature() {
+	public Float getTemperature() {
 		return temperature;
 	}
 
-	public void setTemperature(float temperature) {
+	public void setTemperature(Float temperature) {
 		this.temperature = temperature;
 	}
 
-	public int getHumidity() {
+	public Integer getHumidity() {
 		return humidity;
 	}
 
-	public void setHumidity(int humidity) {
+	public void setHumidity(Integer humidity) {
 		this.humidity = humidity;
 	}
 
