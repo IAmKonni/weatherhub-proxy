@@ -26,8 +26,8 @@ import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
 import org.eclipse.microprofile.faulttolerance.Retry;
 import org.jboss.logging.Logger;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -121,7 +121,7 @@ public class MobileAlertsApiClient {
 			ApiResponse parsed;
 			try {
 				parsed = objectMapper.readValue(response.body(), ApiResponse.class);
-			} catch (JsonProcessingException e) {
+			} catch (JacksonException e) {
 				outcome = "invalid_response";
 				throw new WeatherhubException("Mobile Alerts API returned an unreadable response", e);
 			}

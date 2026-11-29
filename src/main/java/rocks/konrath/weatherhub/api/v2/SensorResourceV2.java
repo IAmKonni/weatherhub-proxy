@@ -35,8 +35,8 @@ import org.jboss.logging.Logger;
 import org.jboss.resteasy.reactive.RestResponse;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import rocks.konrath.weatherhub.Sensor;
 import rocks.konrath.weatherhub.SensorHistory;
@@ -227,7 +227,7 @@ public class SensorResourceV2 {
 		String body;
 		try {
 			body = objectMapper.writeValueAsString(problem);
-		} catch (JsonProcessingException ex) {
+		} catch (JacksonException ex) {
 			LOG.error("Could not serialize problem details", ex);
 			body = "{\"title\":\"" + status.getReasonPhrase() + "\",\"status\":" + status.getStatusCode() + "}";
 		}
