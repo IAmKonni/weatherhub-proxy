@@ -146,7 +146,10 @@ class SensorServiceTest {
 		assertEquals("Außen", outside.getLabel());
 		assertEquals(-0.6f, outside.getTemperature());
 		assertEquals(Boolean.FALSE, outside.getLowBattery());
-		assertEquals(Sensor.SOURCE_API, sensors.get("085148DB8CA0").getSource());
+		RainSensor rain = (RainSensor) sensors.get("085148DB8CA0");
+		assertEquals(Sensor.SOURCE_API, rain.getSource());
+		assertEquals(28.122f, rain.getRainTotal());
+		assertEquals(0.5f, rain.getRainfall(), "rainfall keeps the meaning of the portal value");
 		// The multi sensor has no measurement in the API: portal values
 		ThermalMultiSensor multi = (ThermalMultiSensor) sensors.get("115CCE323FAD");
 		assertEquals(Sensor.SOURCE_PORTAL, multi.getSource());

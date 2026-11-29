@@ -12,6 +12,8 @@ weatherhub-proxy is a Quarkus-based implementation for reading Weatherhub / Mobi
   first. It additionally reports a low battery and when a sensor was last seen.
 * For sensors the REST API delivers no values for (unsupported types, no measurement) and whenever the
   REST API is unavailable, the values of the portal are used.
+* Rain sensors: `rainfall` is the value of the portal (rain of a recent period, as before); API v2 additionally
+  returns `rainTotal`, the accumulated rain since the last reset from the REST API.
 * The **history** always comes from the portal.
 
 Supported sensors:
@@ -96,6 +98,7 @@ Differences to v1:
 * timestamps with offset, e.g. `2022-09-23T09:24:26+02:00`
 * `lowBattery` and `lastSeen` (last transmission, also without new measurement) for values from the REST API;
   `null` for values from the portal
+* rain sensors: `rainTotal` (accumulated rain since the last reset) in addition to `rainfall`
 * multi sensors: indoor values in `temperature`/`humidity`, external channels in `channels`
 * history: stable keys (`measurement`: `temperature`, `humidity`, `rain`; `channel` for multi sensors) and units like `°C`
 * errors as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details (`application/problem+json`):

@@ -130,7 +130,7 @@ public class SensorService {
 	}
 
 	/** Sensors of the portal list with values from the REST API where possible, otherwise from the portal. */
-	private record Combined(Set<Sensor> sensors, int fromApi, int fromPortal) {
+	private record Combined(Set<Sensor> sensors, int fromApi, int fromPortal, boolean needsPortalValues) {
 	}
 
 	private Result<Set<Sensor>> combine(String phoneId, Instant now) {
@@ -148,7 +148,7 @@ public class SensorService {
 		}
 
 		Combined combined = merge(portal.data().value(), measurements);
-		if (combined.fromPortal() > 0 && !isYoungerThan(portal.data(), ttl, now)) {
+		if (combined.needsPortalValues() && !isYoungerThan(portal.data(), ttl, now)) {
 			// Portal values are needed but older than the TTL: refresh them (unless that just failed).
 			RuntimeException failure = portal.failure();
 			if (failure == null) {
@@ -170,7 +170,7 @@ public class SensorService {
 			}
 		}
 		countSources(combined);
-		return new Result<>(combined.sensors(), combined.fromPortal() > 0 ? portal.data().fetchedAt() : now, false);
+		return new Result<>(combined.sensors(), combined.needsPortalValues() ? portal.data().fetchedAt() : now, false);
 	}
 
 	/** Portal data no older than {@code directoryTtl}; an older one if the portal fails. */
@@ -213,19 +213,26 @@ public class SensorService {
 		Set<Sensor> result = new LinkedHashSet<>();
 		int fromApi = 0;
 		int fromPortal = 0;
+		boolean needsPortalValues = false;
 		for (Sensor sensor : portalSensors) {
 			ApiResponse.Device device = measurements.get(sensor.getId().toUpperCase(Locale.ROOT));
 			Optional<Sensor> fromRestApi = device == null ? Optional.empty()
 					: ApiSensorMapper.toSensor(device, sensor.getLabel(), zoneId);
 			if (fromRestApi.isPresent()) {
+				if (fromRestApi.get() instanceof RainSensor rain) {
+					// The REST API only knows the total; "rainfall" keeps the meaning of the portal value.
+					rain.setRainfall(sensor instanceof RainSensor portalRain ? portalRain.getRainfall() : null);
+					needsPortalValues = true;
+				}
 				result.add(fromRestApi.get());
 				fromApi++;
 			} else {
 				result.add(sensor);
 				fromPortal++;
+				needsPortalValues = true;
 			}
 		}
-		return new Combined(Collections.unmodifiableSet(result), fromApi, fromPortal);
+		return new Combined(Collections.unmodifiableSet(result), fromApi, fromPortal, needsPortalValues);
 	}
 
 	private void countSources(Combined combined) {

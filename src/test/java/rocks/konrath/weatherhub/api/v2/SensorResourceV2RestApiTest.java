@@ -75,7 +75,8 @@ class SensorResourceV2RestApiTest {
 				.body("find { it.id == '0305E29CC32E' }.lowBattery", is(false))
 				.body("find { it.id == '0320B7FB6650' }.lowBattery", is(true))
 				.body("find { it.id == '0320B7FB6650' }.temperature", nullValue())
-				.body("find { it.id == '085148DB8CA0' }.rainfall", is(28.122f))
+				.body("find { it.id == '085148DB8CA0' }.rainfall", is(0.5f))
+				.body("find { it.id == '085148DB8CA0' }.rainTotal", is(28.122f))
 				// no measurement in the REST API: portal values
 				.body("find { it.id == '115CCE323FAD' }.temperature", is(22.8f))
 				.body("find { it.id == '115CCE323FAD' }.lowBattery", nullValue());
@@ -90,6 +91,8 @@ class SensorResourceV2RestApiTest {
 				.body("find { it.id == '0305E29CC32E' }.temperature", is(-0.6f))
 				.body("find { it.id == '0305E29CC32E' }.time", is("2026-11-29T16:13:38"))
 				.body("find { it.id == '0305E29CC32E' }", not(hasKey("lowBattery")))
-				.body("find { it.id == '0305E29CC32E' }", not(hasKey("source")));
+				.body("find { it.id == '0305E29CC32E' }", not(hasKey("source")))
+				.body("find { it.id == '085148DB8CA0' }.rainfall", is(0.5f))
+				.body("find { it.id == '085148DB8CA0' }", not(hasKey("rainTotal")));
 	}
 }

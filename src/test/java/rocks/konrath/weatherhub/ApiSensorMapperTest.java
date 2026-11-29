@@ -68,7 +68,8 @@ class ApiSensorMapperTest {
 	@Test
 	void mapsRainSensor() throws Exception {
 		RainSensor sensor = assertInstanceOf(RainSensor.class, map("085148DB8CA0").orElseThrow());
-		assertEquals(28.122f, sensor.getRainfall());
+		assertEquals(28.122f, sensor.getRainTotal());
+		assertNull(sensor.getRainfall(), "the recent rainfall comes from the portal");
 		assertEquals(LocalDateTime.of(2026, 11, 24, 10, 43, 32), sensor.getTime());
 		assertEquals(LocalDateTime.of(2026, 11, 29, 15, 21, 54), sensor.getLastSeen());
 	}

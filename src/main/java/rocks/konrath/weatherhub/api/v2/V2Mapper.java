@@ -50,7 +50,7 @@ final class V2Mapper {
 		}
 		if (sensor instanceof RainSensor r) {
 			return Optional.of(new RainSensorV2(r.getId(), RainSensorV2.TYPE, r.getLabel(), time(r.getTime()),
-					r.getLowBattery(), time(r.getLastSeen()), r.getRainfall()));
+					r.getLowBattery(), time(r.getLastSeen()), r.getRainfall(), r.getRainTotal()));
 		}
 		return Optional.empty();
 	}

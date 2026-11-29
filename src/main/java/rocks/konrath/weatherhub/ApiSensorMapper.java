@@ -52,8 +52,10 @@ final class ApiSensorMapper {
 				if (!m.containsKey("r")) {
 					return Optional.empty();
 				}
+				// "r" is the accumulated rain since the last reset; the portal's "rainfall" (recent period) is
+				// added by the caller from the portal values.
 				RainSensor rain = new RainSensor();
-				rain.setRainfall(toFloat(value(m, "r")));
+				rain.setRainTotal(toFloat(value(m, "r")));
 				sensor = rain;
 			}
 			case "11" -> {
