@@ -18,6 +18,11 @@ RUN chown 1001 /work \
 COPY --chown=1001:root --chmod=0755 target/*-runner /work/application
 
 EXPOSE 8080
+# Docker health check, shown by e.g. Portainer or Arcane. The image has no shell and no curl/wget,
+# so the application itself asks its health endpoint /q/health (see HealthCheckCommand).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD ["/work/application", "--healthcheck"]
+
 USER 1001
 
 ENTRYPOINT ["./application", "-Dquarkus.http.host=0.0.0.0"]
