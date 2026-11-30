@@ -54,6 +54,30 @@ Optional environment variables:
 
 Health and metrics endpoints: `/q/health`, `/q/health/live`, `/q/health/ready`, `/q/metrics`.
 
+### Health check
+
+The image contains a Docker `HEALTHCHECK` (every 30 seconds, unhealthy after 3 failed checks), so
+`docker ps`, Portainer, Arcane and similar tools show the container as `healthy` or `unhealthy` without any
+configuration. Since the image has no shell and no curl/wget, the application binary checks itself:
+`/application --healthcheck` asks `/q/health` of the running instance and exits with `0` (HTTP 200) or `1`.
+The answer is shown in the health log (`docker inspect --format '{{json .State.Health}}' weatherhub-proxy`).
+
+| Variable | Default | Description |
+|---|---|---|
+| `QUARKUS_HTTP_PORT` | `8080` | Port the application listens on; the health check follows it |
+| `WEATHERHUB_HEALTHCHECK_PATH` | `/q/health` | Endpoint asked by the health check, e.g. `/q/health/live` |
+
+Interval and timeouts can be changed in docker-compose; `test` must stay in exec form:
+
+```yaml
+    healthcheck:
+      test: ["CMD", "/application", "--healthcheck"]
+      interval: 60s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+```
+
 ### Caching and resilience
 
 The sensors only transmit every few minutes, so results are cached per phone id (and per sensor for the
