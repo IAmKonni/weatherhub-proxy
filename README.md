@@ -280,7 +280,7 @@ Returns the measurements of the last five days, grouped by measurement:
 
 ## Building
 
-Requirements: Java 21 and Docker. Maven is provided via the wrapper.
+Requirements: Java 25 and Docker. Maven is provided via the wrapper.
 
 ```shell
 # run tests and build the JVM application
